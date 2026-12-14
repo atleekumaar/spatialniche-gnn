@@ -76,7 +76,7 @@ def run_causal_gene_screening(
 ) -> List[Dict[str, float]]:
     """
     ML-guided single-gene dose-response screening (0.0x KO and 2.0x activation)
-    to rank causal niche-remodeling drivers (aligned with Aithyra / Mora Lab).
+    to rank causal niche-remodeling drivers.
     """
     model.eval()
     base_probs = torch.softmax(model(test_data)[0], dim=-1)
@@ -131,7 +131,7 @@ def compute_lr_enrichment(
 ) -> Dict[str, float]:
     """
     Test whether top-attention Tumor->Niche edges are enriched for niche-signaling
-    ligands (POSTN, SPP1, TGFB1, CCL2) vs random spatial edges (Obenauf Lab alignment).
+    ligands (POSTN, SPP1, TGFB1, CCL2) vs random spatial edges.
     """
     if attn_weights is None or len(attn_weights) == 0:
         return {"lr_enrichment_ratio": 1.0, "permutation_p_value": 1.0}
@@ -170,6 +170,124 @@ def compute_lr_enrichment(
     return {
         "lr_enrichment_ratio": round(enrichment, 4),
         "permutation_p_value": round(p_val, 4),
+    }
+
+
+def compute_immune_evasion_index(
+    test_data: SpatialGraphData,
+    y_pred: np.ndarray,
+) -> Dict[str, float]:
+    """
+    Quantify spatial immune exclusion on the graph:
+      - immune_exclusion_rate: fraction of Tumor Core spots (class 0) with zero
+        direct Immune Infiltrate neighbors (class 3), indicating physical exclusion
+        behind the Invasive Interface / Remodeled Stroma barrier.
+      - barrier_secretome_score: mean expression of immunosuppressive/remodeling
+        ligands (TGFB1, POSTN, SPP1, CCL2) at the Invasive Interface.
+    """
+    edge_idx = test_data.edge_index.cpu().numpy()
+    src, dst = edge_idx[0], edge_idx[1]
+    tumor_nodes = np.where(y_pred == 0)[0]
+    if len(tumor_nodes) == 0:
+        excluded_rate = 0.0
+    else:
+        immune_adj = set(dst[(y_pred[src] == 3)].tolist())
+        excluded = sum(1 for n in tumor_nodes if int(n) not in immune_adj)
+        excluded_rate = excluded / len(tumor_nodes)
+
+    name_to_idx = {g: i for i, g in enumerate(test_data.gene_names)}
+    sec_cols = [name_to_idx[g] for g in ("TGFB1", "POSTN", "SPP1", "CCL2") if g in name_to_idx]
+    inv_mask = y_pred == 1
+    if sec_cols and inv_mask.any():
+        barrier_score = float(test_data.raw_gene_expr[inv_mask][:, sec_cols].mean())
+    else:
+        barrier_score = 0.0
+
+    return {
+        "immune_exclusion_rate": round(float(excluded_rate), 4),
+        "barrier_secretome_score": round(barrier_score, 4),
+    }
+
+
+@torch.no_grad()
+def run_combinatorial_knockout(
+    model: SpatialNicheModel,
+    processor: MultimodalFeatureProcessor,
+    test_data: SpatialGraphData,
+    gene_pairs: List[List[str]],
+    device: torch.device,
+) -> List[Dict[str, float]]:
+    """
+    Evaluate dual-target combinatorial blockade (e.g., POSTN + TGFB1) vs additive
+    single-gene knock-out effects to identify synergistic niche-dismantling pairs.
+    """
+    model.eval()
+    base_probs = torch.softmax(model(test_data)[0], dim=-1)
+    invasive_mask = (test_data.y == 1).cpu().numpy()
+    if invasive_mask.sum() == 0:
+        invasive_mask = np.ones(test_data.num_nodes, dtype=bool)
+    base_score = float(base_probs[invasive_mask, 1].mean().item())
+    name_to_idx = {g: i for i, g in enumerate(test_data.gene_names)}
+
+    def _ko_delta(genes: List[str]) -> float:
+        cols = [name_to_idx[g] for g in genes if g in name_to_idx]
+        if not cols:
+            return 0.0
+        perturbed = test_data.raw_gene_expr.copy()
+        perturbed[:, cols] = 0.0
+        p_data = SpatialGraphData(
+            slide_id=test_data.slide_id,
+            x_gene=processor.transform_gene_only(perturbed).to(device),
+            x_img=test_data.x_img,
+            y=test_data.y,
+            pos=test_data.pos,
+            edge_index=test_data.edge_index,
+            edge_attr=test_data.edge_attr,
+            gene_names=test_data.gene_names,
+            raw_gene_expr=perturbed,
+        )
+        probs = torch.softmax(model(p_data)[0], dim=-1)
+        return float(probs[invasive_mask, 1].mean().item()) - base_score
+
+    out: List[Dict[str, float]] = []
+    for pair in gene_pairs:
+        if len(pair) != 2:
+            continue
+        d1 = _ko_delta([pair[0]])
+        d2 = _ko_delta([pair[1]])
+        d_combo = _ko_delta(pair)
+        synergy = abs(d_combo) - (abs(d1) + abs(d2))
+        out.append(
+            {
+                "pair": f"{pair[0]}+{pair[1]}",
+                "combo_delta": round(d_combo, 4),
+                "additive_expected": round(d1 + d2, 4),
+                "synergy_gain": round(synergy, 4),
+            }
+        )
+    out.sort(key=lambda r: abs(r["combo_delta"]), reverse=True)
+    return out
+
+
+def rank_active_learning_spots(
+    entropy: np.ndarray,
+    y_true: np.ndarray,
+    top_k: int = 30,
+) -> Dict[str, float]:
+    """
+    Uncertainty-guided active acquisition: rank top-k spots by MC-Dropout entropy
+    and measure enrichment for true Invasive Interface boundary spots vs random sampling.
+    """
+    k_eff = min(top_k, len(entropy))
+    top_indices = np.argsort(entropy)[::-1][:k_eff]
+    al_invasive_rate = float((y_true[top_indices] == 1).mean()) if k_eff > 0 else 0.0
+    base_invasive_rate = float((y_true == 1).mean()) if len(y_true) > 0 else 0.0
+    enrichment_fold = al_invasive_rate / (base_invasive_rate + 1e-8)
+    return {
+        "top_k": int(k_eff),
+        "active_invasive_capture_rate": round(al_invasive_rate, 4),
+        "random_baseline_rate": round(base_invasive_rate, 4),
+        "acquisition_enrichment_fold": round(enrichment_fold, 4),
     }
 
 

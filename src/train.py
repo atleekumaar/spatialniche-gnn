@@ -11,8 +11,11 @@ import torch
 import torch.nn as nn
 
 from src.analysis.interpretability import (
+    compute_immune_evasion_index,
     compute_lr_enrichment,
+    rank_active_learning_spots,
     run_causal_gene_screening,
+    run_combinatorial_knockout,
     run_insilico_knockout,
     save_diagnostic_figures,
 )
@@ -199,6 +202,20 @@ def main() -> None:
             device=device,
         )
         print(f"[Causal Gene Screening] Top 3: {screening[:3]}")
+        immune_evasion = compute_immune_evasion_index(test_data, ours_result["y_pred"])
+        print(f"[Immune Evasion Index] {immune_evasion}")
+        combo_ko = run_combinatorial_knockout(
+            ours_result["model"],
+            processor,
+            test_data,
+            gene_pairs=[["POSTN", "TGFB1"], ["SPP1", "CCL2"], ["POSTN", "SPP1"]],
+            device=device,
+        )
+        print(f"[Combinatorial Blockade] {combo_ko}")
+        active_acq = rank_active_learning_spots(
+            ours_result["entropy"], test_data.y.cpu().numpy(), top_k=30
+        )
+        print(f"[Active Learning Acquisition] {active_acq}")
         save_diagnostic_figures(
             test_data,
             ours_result["y_pred"],
@@ -215,6 +232,9 @@ def main() -> None:
                     "knockout": ko,
                     "lr_enrichment": lr_stats,
                     "causal_screening": screening,
+                    "immune_evasion": immune_evasion,
+                    "combinatorial_blockade": combo_ko,
+                    "active_learning": active_acq,
                 },
                 f,
                 indent=2,

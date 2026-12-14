@@ -2,116 +2,146 @@
   "ablation": [
     {
       "variant": "mlp",
-      "macro_f1": 0.2277,
-      "ari": 0.6655,
-      "invasive_precision": 0.0,
-      "invasive_f1": 0.0,
-      "ece": 0.6169,
-      "invasive_entropy_mean": 0.5367,
-      "non_invasive_entropy_mean": 0.7208,
-      "latency_ms": 0.83,
-      "latency_10k_ms": 13.77,
-      "peak_vram_mb": 18.65
+      "macro_f1": 0.3119,
+      "ari": 0.6026,
+      "invasive_precision": 0.0105,
+      "invasive_f1": 0.0179,
+      "ece": 0.5834,
+      "invasive_entropy_mean": 0.7023,
+      "non_invasive_entropy_mean": 0.6475,
+      "latency_ms": 5.65,
+      "latency_10k_ms": 94.15,
+      "peak_vram_mb": 0.0
     },
     {
       "variant": "gcn",
-      "macro_f1": 0.4842,
-      "ari": 0.638,
-      "invasive_precision": 0.625,
-      "invasive_f1": 0.2439,
-      "ece": 0.093,
-      "invasive_entropy_mean": 0.477,
-      "non_invasive_entropy_mean": 0.2361,
-      "latency_ms": 11.16,
-      "latency_10k_ms": 185.99,
-      "peak_vram_mb": 20.07
+      "macro_f1": 0.6565,
+      "ari": 0.8276,
+      "invasive_precision": 0.6566,
+      "invasive_f1": 0.7879,
+      "ece": 0.089,
+      "invasive_entropy_mean": 0.6441,
+      "non_invasive_entropy_mean": 0.516,
+      "latency_ms": 15.87,
+      "latency_10k_ms": 264.58,
+      "peak_vram_mb": 0.0
     },
     {
       "variant": "gatv2_gene",
-      "macro_f1": 0.7786,
-      "ari": 0.7608,
-      "invasive_precision": 0.8158,
-      "invasive_f1": 0.8732,
-      "ece": 0.0673,
-      "invasive_entropy_mean": 0.644,
-      "non_invasive_entropy_mean": 0.497,
-      "latency_ms": 22.45,
-      "latency_10k_ms": 374.09,
-      "peak_vram_mb": 23.21
+      "macro_f1": 0.4944,
+      "ari": 0.7574,
+      "invasive_precision": 0.8194,
+      "invasive_f1": 0.8551,
+      "ece": 0.4549,
+      "invasive_entropy_mean": 0.6455,
+      "non_invasive_entropy_mean": 0.7521,
+      "latency_ms": 31.91,
+      "latency_10k_ms": 531.77,
+      "peak_vram_mb": 0.0
     },
     {
       "variant": "gatv2_img",
-      "macro_f1": 1.0,
-      "ari": 1.0,
-      "invasive_precision": 1.0,
-      "invasive_f1": 1.0,
-      "ece": 0.0042,
-      "invasive_entropy_mean": 0.0276,
-      "non_invasive_entropy_mean": 0.0113,
-      "latency_ms": 15.03,
-      "latency_10k_ms": 250.54,
-      "peak_vram_mb": 23.31
+      "macro_f1": 0.9964,
+      "ari": 0.9985,
+      "invasive_precision": 0.9851,
+      "invasive_f1": 0.9925,
+      "ece": 0.0027,
+      "invasive_entropy_mean": 0.0419,
+      "non_invasive_entropy_mean": 0.0079,
+      "latency_ms": 32.36,
+      "latency_10k_ms": 539.25,
+      "peak_vram_mb": 0.0
     },
     {
       "variant": "spatial_niche_gnn",
-      "macro_f1": 0.5518,
-      "ari": 0.6269,
-      "invasive_precision": 1.0,
-      "invasive_f1": 0.0588,
-      "ece": 0.1145,
-      "invasive_entropy_mean": 0.7224,
-      "non_invasive_entropy_mean": 0.6708,
-      "latency_ms": 16.64,
-      "latency_10k_ms": 277.33,
-      "peak_vram_mb": 23.37
+      "macro_f1": 0.7918,
+      "ari": 0.4605,
+      "invasive_precision": 0.3235,
+      "invasive_f1": 0.4889,
+      "ece": 0.1791,
+      "invasive_entropy_mean": 0.1315,
+      "non_invasive_entropy_mean": 0.8598,
+      "latency_ms": 34.05,
+      "latency_10k_ms": 567.58,
+      "peak_vram_mb": 0.0
     }
   ],
   "knockout": {
-    "baseline_invasive_prob": 0.0738,
-    "target_ko_invasive_prob": 0.0299,
-    "target_delta": -0.0439,
-    "control_ko_invasive_prob": 0.0871,
-    "control_delta": 0.0133
+    "baseline_invasive_prob": 0.9991,
+    "target_ko_invasive_prob": 0.9986,
+    "target_delta": -0.0005,
+    "control_ko_invasive_prob": 0.8992,
+    "control_delta": -0.0999
   },
   "lr_enrichment": {
-    "lr_enrichment_ratio": 1.0629,
-    "permutation_p_value": 0.1592
+    "lr_enrichment_ratio": 1.018,
+    "permutation_p_value": 0.3333
   },
   "causal_screening": [
     {
       "gene": "ACTB",
-      "ko_delta": 0.0275,
-      "act_delta": -0.0382
+      "ko_delta": -0.0152,
+      "act_delta": 0.0003
     },
     {
       "gene": "POSTN",
-      "ko_delta": -0.0201,
-      "act_delta": 0.0237
+      "ko_delta": -0.0002,
+      "act_delta": 0.0001
     },
     {
       "gene": "SPP1",
-      "ko_delta": -0.0198,
-      "act_delta": 0.0234
+      "ko_delta": -0.0001,
+      "act_delta": 0.0
     },
     {
       "gene": "COL1A1",
-      "ko_delta": -0.0131,
-      "act_delta": 0.0147
+      "ko_delta": -0.0001,
+      "act_delta": 0.0001
     },
     {
       "gene": "TGFB1",
-      "ko_delta": -0.0117,
-      "act_delta": 0.0108
-    },
-    {
-      "gene": "CCL2",
-      "ko_delta": -0.0077,
-      "act_delta": 0.0065
+      "ko_delta": 0.0001,
+      "act_delta": -0.0002
     },
     {
       "gene": "RUNX2",
-      "ko_delta": 0.0035,
-      "act_delta": -0.004
+      "ko_delta": -0.0001,
+      "act_delta": 0.0
+    },
+    {
+      "gene": "CCL2",
+      "ko_delta": 0.0,
+      "act_delta": -0.0
     }
-  ]
+  ],
+  "immune_evasion": {
+    "immune_exclusion_rate": 0.9306,
+    "barrier_secretome_score": 2.0268
+  },
+  "combinatorial_blockade": [
+    {
+      "pair": "POSTN+SPP1",
+      "combo_delta": -0.0003,
+      "additive_expected": -0.0003,
+      "synergy_gain": 0.0001
+    },
+    {
+      "pair": "POSTN+TGFB1",
+      "combo_delta": -0.0002,
+      "additive_expected": -0.0002,
+      "synergy_gain": -0.0001
+    },
+    {
+      "pair": "SPP1+CCL2",
+      "combo_delta": -0.0001,
+      "additive_expected": -0.0001,
+      "synergy_gain": 0.0
+    }
+  ],
+  "active_learning": {
+    "top_k": 30,
+    "active_invasive_capture_rate": 0.0,
+    "random_baseline_rate": 0.11,
+    "acquisition_enrichment_fold": 0.0
+  }
 }

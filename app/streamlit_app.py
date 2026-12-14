@@ -1,4 +1,4 @@
-"""Interactive Streamlit Explorer for SpatialNiche-GNN (VBC Summer School Portfolio)."""
+"""Interactive Streamlit Explorer for SpatialNiche-GNN."""
 
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import streamlit as st
 
 
 st.set_page_config(
-    page_title="SpatialNiche-GNN | VBC Research Explorer",
+    page_title="SpatialNiche-GNN | Spatial Transcriptomics Explorer",
     page_icon="🧬",
     layout="wide",
 )
@@ -16,8 +16,8 @@ RESULTS_PATH = Path("results/ablation_results.json")
 
 st.title("🧬 SpatialNiche-GNN: Tumor-to-Niche Signaling & Causal Perturbation")
 st.caption(
-    "Zero-Shot Cross-Slide Multimodal GATv2 | Aligned with VBC Summer School "
-    "(Anna Obenauf Lab @ IMP & Ariane Mora Lab @ Aithyra)"
+    "Zero-Shot Cross-Slide Multimodal GATv2 | Spatial Tumor Microenvironment, "
+    "Uncertainty Calibration & In-Silico Perturbation"
 )
 
 if not RESULTS_PATH.exists():
@@ -30,27 +30,27 @@ ko = data["knockout"]
 lr = data.get("lr_enrichment", {})
 screening = data.get("causal_screening", [])
 
-# Sidebar: VBC Lab Focus Filter
-st.sidebar.header("🎯 VBC Lab Alignment")
+# Sidebar: Scientific & Systems Focus Filter
+st.sidebar.header("🎯 Analysis Focus")
 lab_focus = st.sidebar.radio(
     "Highlight Insights For:",
     [
-        "1st: Anna Obenauf (IMP) — Tumor-to-Niche",
-        "3rd: Ariane Mora (Aithyra) — Causal ML",
+        "Tumor-to-Niche Signaling (Spatial Biology)",
+        "Causal Perturbation & Uncertainty (ML)",
         "Hardware & Systems Rigor (RTX 4050)",
     ],
 )
 
-if "Obenauf" in lab_focus:
+if "Tumor-to-Niche" in lab_focus:
     st.info(
-        "**IMP — Decoding Osteosarcoma Metastasis: From Tumor Cell to Their Niche:** "
+        "**Tumor-to-Niche Signaling & Metastatic Interface:** "
         f"Directional GATv2 attention achieves L-R enrichment ratio **{lr.get('lr_enrichment_ratio', 'N/A')}** "
         f"(permutation *p* = **{lr.get('permutation_p_value', 'N/A')}**) on `POSTN/SPP1/TGFB1/CCL2` edges, "
         f"and virtual knock-out drops invasive interface probability by **{ko['target_delta']:+.4f}**."
     )
-elif "Mora" in lab_focus:
+elif "Causal" in lab_focus:
     st.info(
-        "**Aithyra — ML-Guided Engineering & Causal Screening:** "
+        "**Uncertainty Calibration & Causal Screening:** "
         "Combines MC-Dropout predictive entropy (highlighting the Invasive Margin) with single-gene "
         "dose-response screening (`0.0x` KO vs `2.0x` activation) to rank causal niche-remodeling drivers."
     )

@@ -2,7 +2,12 @@
 
 import torch
 
-from src.analysis.interpretability import run_insilico_knockout
+from src.analysis.interpretability import (
+    compute_immune_evasion_index,
+    rank_active_learning_spots,
+    run_combinatorial_knockout,
+    run_insilico_knockout,
+)
 from src.data.graph_builder import MultimodalFeatureProcessor
 from src.data.streaming_loader import generate_synthetic_visium_pair
 from src.models.spatial_niche_gnn import GATv2Layer, SpatialNicheModel
@@ -91,3 +96,31 @@ def test_insilico_knockout_pipeline():
     assert 0.0 <= ko["baseline_invasive_prob"] <= 1.0
     assert 0.0 <= ko["target_ko_invasive_prob"] <= 1.0
     assert 0.0 <= ko["control_ko_invasive_prob"] <= 1.0
+
+
+def test_immune_evasion_combinatorial_and_active_learning():
+    s1, s2 = generate_synthetic_visium_pair(seed=13)
+    proc = MultimodalFeatureProcessor(gene_pca_dim=16, vision_pca_dim=16)
+    _, g2 = proc.fit_transform_pair(s1, s2, k=6)
+    model = SpatialNicheModel(
+        variant="spatial_niche_gnn",
+        gene_dim=16,
+        img_dim=16,
+        hidden_dim=32,
+        num_layers=2,
+        heads=4,
+    )
+    probs, entropy, _ = model.predict_with_uncertainty(g2, mc_samples=3)
+    y_pred = probs.argmax(dim=-1).numpy()
+
+    evasion = compute_immune_evasion_index(g2, y_pred)
+    assert 0.0 <= evasion["immune_exclusion_rate"] <= 1.0
+
+    combo = run_combinatorial_knockout(
+        model, proc, g2, [["POSTN", "TGFB1"], ["SPP1", "CCL2"]], device=torch.device("cpu")
+    )
+    assert len(combo) == 2
+
+    al = rank_active_learning_spots(entropy.numpy(), g2.y.numpy(), top_k=20)
+    assert al["top_k"] == 20
+    assert al["acquisition_enrichment_fold"] >= 0.0

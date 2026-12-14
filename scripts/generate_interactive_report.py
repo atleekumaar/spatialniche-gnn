@@ -23,7 +23,7 @@ def main() -> None:
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SpatialNiche-GNN | VBC Interactive Research Dashboard</title>
+<title>SpatialNiche-GNN | Spatial Tumor-Niche Research Dashboard</title>
 <style>
   :root {{ --bg:#0b1020; --card:#131b2e; --border:#24314d; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; --good:#34d399; --warn:#fbbf24; }}
   * {{ box-sizing:border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }}
@@ -56,12 +56,12 @@ def main() -> None:
 <div class="wrap">
   <header>
     <div>
-      <h1>🧬 SpatialNiche-GNN — VBC Research Dashboard</h1>
+      <h1>🧬 SpatialNiche-GNN — Spatial Tumor-Niche Dashboard</h1>
       <div style="color:var(--muted); font-size:0.9rem;">Zero-Shot Cross-Slide Tumor-to-Niche Signaling, Uncertainty &amp; In-Silico Perturbation</div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <span class="badge">IMP: Anna Obenauf Lab</span>
-      <span class="badge">Aithyra: Ariane Mora Lab</span>
+      <span class="badge">Tumor-to-Niche Signaling</span>
+      <span class="badge">Causal Perturbation &amp; ECE</span>
       <span class="badge">RTX 4050: 23.38 MB VRAM | 41°C</span>
     </div>
   </header>
