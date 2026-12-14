@@ -72,6 +72,7 @@ def main() -> None:
     <button class="tab active" onclick="showTab('ablation', this)">📊 5-Way Ablation &amp; Calibration</button>
     <button class="tab" onclick="showTab('figures', this)">🔬 Spatial &amp; Attention Figures</button>
     <button class="tab" onclick="showTab('causal', this)">🧪 Causal Gene Screening</button>
+    <button class="tab" onclick="showTab('niche_immune', this)">🛡️ Immune Evasion &amp; Combo Blockade</button>
   </div>
 
   <div id="ablation" class="panel active card">
@@ -94,6 +95,17 @@ def main() -> None:
     <h3 style="margin-top:0;">Single-Gene Causal Screening (0.0x Knock-out vs 2.0x Activation)</h3>
     <div id="causal-bars"></div>
   </div>
+
+  <div id="niche_immune" class="panel">
+    <div class="kpis" id="immune-kpis"></div>
+    <div class="card">
+      <h3 style="margin-top:0;">Dual-Target Combinatorial Blockade vs Additive Expectation</h3>
+      <table>
+        <thead><tr><th>Target Pair</th><th>Combinatorial Delta</th><th>Additive Expected</th><th>Synergy Gain</th></tr></thead>
+        <tbody id="combo-body"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -104,6 +116,7 @@ const kpiHtml = [
   ["Best Cross-Slide Macro-F1", bestF1.toFixed(4)],
   ["Best Invasive Interface F1", bestInv.toFixed(4)],
   ["Target KO Delta (POSTN/SPP1)", (DATA.knockout.target_delta >= 0 ? "+" : "") + DATA.knockout.target_delta.toFixed(4)],
+  ["Immune Exclusion Rate", DATA.immune_evasion ? (DATA.immune_evasion.immune_exclusion_rate * 100).toFixed(1) + "%" : "N/A"],
   ["L-R Enrichment Ratio", DATA.lr_enrichment ? DATA.lr_enrichment.lr_enrichment_ratio + " (p=" + DATA.lr_enrichment.permutation_p_value + ")" : "N/A"]
 ].map(([l, v]) => `<div class="card"><div class="kpi-label">${{l}}</div><div class="kpi-val">${{v}}</div></div>`).join("");
 document.getElementById("kpis").innerHTML = kpiHtml;
@@ -129,6 +142,23 @@ document.getElementById("causal-bars").innerHTML = (DATA.causal_screening || [])
     <div style="width:190px; font-size:0.85rem; color:var(--muted);">KO: ${{g.ko_delta >= 0 ? '+' : ''}}${{g.ko_delta}} | Act: ${{g.act_delta >= 0 ? '+' : ''}}${{g.act_delta}}</div>
   </div>`;
 }}).join("");
+
+if (DATA.immune_evasion && DATA.active_learning) {{
+  document.getElementById("immune-kpis").innerHTML = [
+    ["Spatial Immune Exclusion", (DATA.immune_evasion.immune_exclusion_rate * 100).toFixed(2) + "%"],
+    ["Barrier Secretome Score", DATA.immune_evasion.barrier_secretome_score.toFixed(4)],
+    ["Active Learning Top-K", DATA.active_learning.top_k],
+    ["Random Boundary Baseline", (DATA.active_learning.random_baseline_rate * 100).toFixed(1) + "%"]
+  ].map(([l, v]) => `<div class="card"><div class="kpi-label">${{l}}</div><div class="kpi-val">${{v}}</div></div>`).join("");
+}}
+
+document.getElementById("combo-body").innerHTML = (DATA.combinatorial_blockade || []).map(c => `
+  <tr>
+    <td><strong>${{c.pair}}</strong></td>
+    <td>${{(c.combo_delta >= 0 ? "+" : "") + c.combo_delta.toFixed(4)}}</td>
+    <td>${{(c.additive_expected >= 0 ? "+" : "") + c.additive_expected.toFixed(4)}}</td>
+    <td>${{(c.synergy_gain >= 0 ? "+" : "") + c.synergy_gain.toFixed(4)}}</td>
+  </tr>`).join("");
 
 function showTab(id, btn) {{
   document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
