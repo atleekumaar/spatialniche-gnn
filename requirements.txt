@@ -1,0 +1,19 @@
+# Core dependencies (CPU-safe, works on Python 3.10-3.14 without C++ build tools)
+torch>=2.1.0
+torchvision>=0.16.0
+numpy>=1.24.0
+scipy>=1.10.0
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+pyyaml>=6.0
+pillow>=10.0.0
+datasets>=2.18.0
+huggingface_hub>=0.22.0
+pytest>=8.0.0
+
+# Optional / Kaggle GPU extras (install on Kaggle or full bioinformatics env):
+# torch_geometric
+# scanpy
+# squidpy
+# timm
+# streamlit

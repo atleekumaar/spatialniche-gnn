@@ -1,0 +1,117 @@
+{
+  "ablation": [
+    {
+      "variant": "mlp",
+      "macro_f1": 0.2277,
+      "ari": 0.6655,
+      "invasive_precision": 0.0,
+      "invasive_f1": 0.0,
+      "ece": 0.6169,
+      "invasive_entropy_mean": 0.5367,
+      "non_invasive_entropy_mean": 0.7208,
+      "latency_ms": 0.83,
+      "latency_10k_ms": 13.77,
+      "peak_vram_mb": 18.65
+    },
+    {
+      "variant": "gcn",
+      "macro_f1": 0.4842,
+      "ari": 0.638,
+      "invasive_precision": 0.625,
+      "invasive_f1": 0.2439,
+      "ece": 0.093,
+      "invasive_entropy_mean": 0.477,
+      "non_invasive_entropy_mean": 0.2361,
+      "latency_ms": 11.16,
+      "latency_10k_ms": 185.99,
+      "peak_vram_mb": 20.07
+    },
+    {
+      "variant": "gatv2_gene",
+      "macro_f1": 0.7786,
+      "ari": 0.7608,
+      "invasive_precision": 0.8158,
+      "invasive_f1": 0.8732,
+      "ece": 0.0673,
+      "invasive_entropy_mean": 0.644,
+      "non_invasive_entropy_mean": 0.497,
+      "latency_ms": 22.45,
+      "latency_10k_ms": 374.09,
+      "peak_vram_mb": 23.21
+    },
+    {
+      "variant": "gatv2_img",
+      "macro_f1": 1.0,
+      "ari": 1.0,
+      "invasive_precision": 1.0,
+      "invasive_f1": 1.0,
+      "ece": 0.0042,
+      "invasive_entropy_mean": 0.0276,
+      "non_invasive_entropy_mean": 0.0113,
+      "latency_ms": 15.03,
+      "latency_10k_ms": 250.54,
+      "peak_vram_mb": 23.31
+    },
+    {
+      "variant": "spatial_niche_gnn",
+      "macro_f1": 0.5518,
+      "ari": 0.6269,
+      "invasive_precision": 1.0,
+      "invasive_f1": 0.0588,
+      "ece": 0.1145,
+      "invasive_entropy_mean": 0.7224,
+      "non_invasive_entropy_mean": 0.6708,
+      "latency_ms": 16.64,
+      "latency_10k_ms": 277.33,
+      "peak_vram_mb": 23.37
+    }
+  ],
+  "knockout": {
+    "baseline_invasive_prob": 0.0738,
+    "target_ko_invasive_prob": 0.0299,
+    "target_delta": -0.0439,
+    "control_ko_invasive_prob": 0.0871,
+    "control_delta": 0.0133
+  },
+  "lr_enrichment": {
+    "lr_enrichment_ratio": 1.0629,
+    "permutation_p_value": 0.1592
+  },
+  "causal_screening": [
+    {
+      "gene": "ACTB",
+      "ko_delta": 0.0275,
+      "act_delta": -0.0382
+    },
+    {
+      "gene": "POSTN",
+      "ko_delta": -0.0201,
+      "act_delta": 0.0237
+    },
+    {
+      "gene": "SPP1",
+      "ko_delta": -0.0198,
+      "act_delta": 0.0234
+    },
+    {
+      "gene": "COL1A1",
+      "ko_delta": -0.0131,
+      "act_delta": 0.0147
+    },
+    {
+      "gene": "TGFB1",
+      "ko_delta": -0.0117,
+      "act_delta": 0.0108
+    },
+    {
+      "gene": "CCL2",
+      "ko_delta": -0.0077,
+      "act_delta": 0.0065
+    },
+    {
+      "gene": "RUNX2",
+      "ko_delta": 0.0035,
+      "act_delta": -0.004
+    }
+  ]
+}

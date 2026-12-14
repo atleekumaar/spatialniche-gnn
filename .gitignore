@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+.kaggle/
+*.h5ad
+*.pt
+*.pth
+results/kaggle_output/src/
+results/kaggle_output/configs/
+results/kaggle_output/*.log

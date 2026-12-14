@@ -1,0 +1,46 @@
+# SpatialNiche-GNN Configuration
+# Designed for CPU-safe local execution (no laptop GPU) and Kaggle GPU scaling.
+
+project:
+  name: "SpatialNiche-GNN"
+  seed: 42
+  local_cpu_only: true  # Strictly disables local CUDA; Kaggle overrides this automatically
+
+data:
+  # Options: "hf_stream" (Hugging Face Hub streaming), "synthetic" (zero-download local test)
+  source: "hf_stream"
+  hf_repo_id: "Zenodo-ML/GTN-Spatial-Transcriptomics-Breast-Cancer-TME-EISTA-Galaxy"
+  max_spots_per_slide: 1200  # Lightweight cap for CPU / streaming; set null on Kaggle GPU
+  train_slide_idx: 0
+  test_slide_idx: 1
+  n_hvg: 2000
+  gene_pca_dim: 64
+  vision_pca_dim: 64
+  patch_size: 128
+  use_stain_norm: true
+
+graph:
+  k_neighbors: 6        # 10x Visium hexagonal grid = 6 immediate neighbors
+  directed: true        # Required for directional Tumor -> Niche attention
+  edge_dim: 3           # [normalized_dist, gene_cosine_sim, vision_cosine_sim]
+
+model:
+  variant: "spatial_niche_gnn"  # Options: mlp, gcn, gatv2_gene, gatv2_img, spatial_niche_gnn
+  hidden_dim: 64                # Lightweight default for CPU; 128 on Kaggle GPU
+  num_layers: 3
+  heads: 4
+  dropout: 0.2
+  num_classes: 4                # 0: Tumor Core, 1: Invasive Interface, 2: Remodeled Stroma, 3: Immune Infiltrate
+  mc_dropout_samples: 15        # For predictive uncertainty quantification
+
+training:
+  epochs: 80
+  lr: 0.003
+  weight_decay: 0.0005
+  use_class_weights: true       # Handles class imbalance at Invasive Interface
+  early_stopping_patience: 10
+
+analysis:
+  top_attention_quantile: 0.95
+  knockout_genes: ["POSTN", "SPP1", "COL1A1"]
+  control_genes: ["ACTB", "GAPDH"]

@@ -1,0 +1,9 @@
+[project]
+name = "spatialniche-gnn"
+version = "0.1.0"
+description = "Multimodal Spatial Graph Attention for Tumor-to-Niche Signaling"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

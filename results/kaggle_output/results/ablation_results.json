@@ -1,0 +1,61 @@
+{
+  "ablation": [
+    {
+      "variant": "mlp",
+      "macro_f1": 0.212,
+      "ari": 0.3121,
+      "invasive_precision": 0.2479,
+      "invasive_f1": 0.3867,
+      "latency_ms": 0.89,
+      "latency_10k_ms": 14.84,
+      "peak_vram_mb": 0.0
+    },
+    {
+      "variant": "gcn",
+      "macro_f1": 0.2661,
+      "ari": 0.3334,
+      "invasive_precision": 0.1213,
+      "invasive_f1": 0.2164,
+      "latency_ms": 3.99,
+      "latency_10k_ms": 66.55,
+      "peak_vram_mb": 0.0
+    },
+    {
+      "variant": "gatv2_gene",
+      "macro_f1": 0.3709,
+      "ari": 0.3235,
+      "invasive_precision": 0.4521,
+      "invasive_f1": 0.6226,
+      "latency_ms": 7.83,
+      "latency_10k_ms": 130.42,
+      "peak_vram_mb": 0.0
+    },
+    {
+      "variant": "gatv2_img",
+      "macro_f1": 1.0,
+      "ari": 1.0,
+      "invasive_precision": 1.0,
+      "invasive_f1": 1.0,
+      "latency_ms": 7.85,
+      "latency_10k_ms": 130.76,
+      "peak_vram_mb": 0.0
+    },
+    {
+      "variant": "spatial_niche_gnn",
+      "macro_f1": 0.6745,
+      "ari": 0.2705,
+      "invasive_precision": 0.2833,
+      "invasive_f1": 0.4415,
+      "latency_ms": 8.3,
+      "latency_10k_ms": 138.39,
+      "peak_vram_mb": 0.0
+    }
+  ],
+  "knockout": {
+    "baseline_invasive_prob": 0.9902,
+    "target_ko_invasive_prob": 0.9884,
+    "target_delta": -0.0019,
+    "control_ko_invasive_prob": 0.9917,
+    "control_delta": 0.0015
+  }
+}
