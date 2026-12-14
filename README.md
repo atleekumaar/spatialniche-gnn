@@ -2,10 +2,10 @@
 
 **Zero-Shot Cross-Slide Multimodal Graph Attention for Tumor-to-Niche Signaling, Uncertainty Calibration & In-Silico Causal Perturbation**
 
-> **VBC Summer School Alignment:**
-> - **IMP — Anna Obenauf Lab (*"Decoding osteosarcoma metastasis: from tumor cell to their niche"*):** Models directional tumor-to-niche signaling (`POSTN`, `SPP1`, `COL1A1`, `RUNX2`, `VEGFA`, `MMP2`, `MMP9`, `TGFB1`, `CCL2`, `CD163`) with spatial boundary sharpness (`Invasive-F1`), directional attention arrows, and Ligand-Receptor (L-R) enrichment testing.
-> - **Aithyra — Ariane Mora Lab (*"ML-Guided Engineering"*):** Pairs MC-Dropout predictive entropy and Expected Calibration Error (`ECE`) with single-gene dose-response causal screening (`0.0x` knock-out vs `2.0x` activation) to rank niche-remodeling drivers.
-> - **IMBA — Daniel Gerlich Lab (*Bio-Imaging & Systems Rigor*):** Integrates H&E tissue morphology with `k=6` Visium spatial graphs under strict cross-slide evaluation (`Patient A → Patient B`, train-only PCA, per-slide stain normalization) and `< 25 MB` Peak VRAM (`39°C → 41°C` thermal-safe RTX 4050 execution).
+> **Open-Source Spatial Biology Toolkit:**
+> - **Directional Tumor-to-Niche Signaling:** Models cell-to-niche communication (`POSTN`, `SPP1`, `COL1A1`, `RUNX2`, `VEGFA`, `MMP2`, `MMP9`, `TGFB1`, `CCL2`, `CD163`) with spatial boundary sharpness (`Invasive-F1`), directional attention arrows, and Ligand-Receptor (L-R) enrichment testing.
+> - **Uncertainty & Causal Screening:** Pairs MC-Dropout predictive entropy and Expected Calibration Error (`ECE`) with single-gene dose-response causal screening (`0.0x` knock-out vs `2.0x` activation) to rank niche-remodeling drivers.
+> - **Bio-Imaging & Systems Rigor:** Integrates H&E tissue morphology with `k=6` Visium spatial graphs under strict cross-slide evaluation (`Patient A → Patient B`, train-only PCA, per-slide stain normalization) and `< 25 MB` Peak VRAM.
 
 ---
 
@@ -62,7 +62,7 @@ Ranked by absolute invasive-interface probability shift (`|ko_delta|`) on `spati
 
 ## 4. Interactive Dashboards & Repository Architecture
 * **Zero-Dependency HTML Dashboard:** Open [results/interactive_report.html](results/interactive_report.html) in any browser for interactive tabs, KPI cards, ablation table, causal bars, and embedded figures.
-* **Streamlit Explorer:** Run `streamlit run app/streamlit_app.py` (with VBC Lab focus selector for IMP, Aithyra, and Systems Rigor).
+* **Streamlit Explorer:** Run `streamlit run app/streamlit_app.py` for interactive spatial niche, uncertainty, and causal perturbation exploration.
 * **Single-File Cloud Runner:** Upload [kaggle_kernel/spatialniche_gnn_kaggle.py](kaggle_kernel/spatialniche_gnn_kaggle.py) to Google Colab or Kaggle for 1-click execution.
 
 ```text
