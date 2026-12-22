@@ -369,8 +369,10 @@ def stream_hf_luad_pair(
     train_full = stream_hf_luad_slide(
         train_slide_id, repo_id=repo_id, max_spots=max_spots, hf_token=hf_token
     )
-    # Select biological markers + top-variance HVGs on train slide ONLY (no test leakage)
-    marker_flat = [g for grp in BIOLOGICAL_MARKERS.values() for g in grp]
+    # Select biological markers + receptors + top-variance HVGs on train slide ONLY (no test leakage)
+    marker_flat = [g for grp in BIOLOGICAL_MARKERS.values() for g in grp] + [
+        "ITGAV", "ITGB1", "CD44", "TGFBR1", "TGFBR2", "CCR2", "SDC1", "KDR"
+    ]
     gene_vars = train_full.gene_expr.var(axis=0)
     top_idx = np.argsort(gene_vars)[::-1][:n_hvg]
     hvg_names = [train_full.gene_names[i] for i in top_idx]

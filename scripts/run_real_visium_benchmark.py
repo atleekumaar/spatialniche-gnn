@@ -28,8 +28,8 @@ PATIENT_PAIRS: List[Tuple[str, str]] = [
     ("emtab_P16_T1", "emtab_P24_T1"),
     ("emtab_P25_T1", "emtab_P10_T2"),
 ]
-SEEDS = [42, 123, 777]
-VARIANTS = ["mlp", "gcn", "spagcn_style", "stagate_style", "gatv2_gene", "spatial_niche_gnn"]
+SEEDS = [42, 123, 777, 2024, 2025]
+VARIANTS = ["mlp", "gcn", "spagcn_style", "stagate_style", "graphst_style", "gatv2_gene", "spatial_niche_gnn"]
 
 
 def main() -> None:

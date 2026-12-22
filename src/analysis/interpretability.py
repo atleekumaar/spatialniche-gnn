@@ -137,16 +137,31 @@ def compute_lr_enrichment(
         return {"lr_enrichment_ratio": 1.0, "permutation_p_value": 1.0}
 
     name_to_idx = {g: i for i, g in enumerate(test_data.gene_names)}
-    ligands = [name_to_idx[g] for g in ("POSTN", "SPP1", "TGFB1", "CCL2") if g in name_to_idx]
-    if not ligands:
-        return {"lr_enrichment_ratio": 1.0, "permutation_p_value": 1.0}
+    lr_pairs = [
+        ("POSTN", "ITGAV"), ("POSTN", "ITGB1"),
+        ("SPP1", "CD44"), ("SPP1", "ITGAV"),
+        ("COL1A1", "ITGB1"), ("COL1A1", "SDC1"),
+        ("TGFB1", "TGFBR1"), ("TGFB1", "TGFBR2"),
+        ("CCL2", "CCR2"), ("VEGFA", "KDR"),
+    ]
+    matched_pairs = [(name_to_idx[l], name_to_idx[r]) for l, r in lr_pairs if l in name_to_idx and r in name_to_idx]
 
     edge_idx = test_data.edge_index.cpu().numpy()
     src, dst = edge_idx[0], edge_idx[1]
     y_true = test_data.y.cpu().numpy()
 
-    ligand_signal = test_data.raw_gene_expr[:, ligands].mean(axis=1)
-    edge_lr_score = 0.5 * (ligand_signal[src] + ligand_signal[dst])
+    if matched_pairs:
+        pair_scores = [
+            test_data.raw_gene_expr[src, l_idx] * test_data.raw_gene_expr[dst, r_idx]
+            for l_idx, r_idx in matched_pairs
+        ]
+        edge_lr_score = np.mean(pair_scores, axis=0)
+    else:
+        ligands = [name_to_idx[g] for g in ("POSTN", "SPP1", "TGFB1", "CCL2") if g in name_to_idx]
+        if not ligands:
+            return {"lr_enrichment_ratio": 1.0, "permutation_p_value": 1.0}
+        ligand_signal = test_data.raw_gene_expr[:, ligands].mean(axis=1)
+        edge_lr_score = 0.5 * (ligand_signal[src] + ligand_signal[dst])
 
     tumor_to_niche = np.isin(y_true[src], [0, 1]) & np.isin(y_true[dst], [1, 2, 3])
     if not tumor_to_niche.any():
@@ -158,11 +173,11 @@ def compute_lr_enrichment(
         return {"lr_enrichment_ratio": 1.0, "permutation_p_value": 1.0}
 
     obs_mean = float(edge_lr_score[top_mask].mean())
-    base_mean = float(edge_lr_score[tumor_to_niche].mean()) + 1e-8
+    base_mean = float(edge_lr_score.mean()) + 1e-8
     enrichment = obs_mean / base_mean
 
     rng = np.random.default_rng(seed)
-    pool = edge_lr_score[tumor_to_niche]
+    pool = edge_lr_score
     k = int(top_mask.sum())
     null_means = np.array([rng.choice(pool, size=k, replace=False).mean() for _ in range(n_perms)])
     p_val = float((np.sum(null_means >= obs_mean) + 1) / (n_perms + 1))
