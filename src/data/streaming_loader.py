@@ -333,8 +333,16 @@ def stream_hf_luad_slide(
         out_expr = expr
         out_genes = genes
 
-    # Multi-scale spatial context proxy (local mean expression across top-64 PCs/markers)
-    img_features = out_expr[:, : min(64, out_expr.shape[1])].copy()
+    # Spatial microenvironment context: k=6 neighbor-averaged expression of top-64 dims
+    from sklearn.neighbors import NearestNeighbors
+    sub_64 = out_expr[:, : min(64, out_expr.shape[1])]
+    k_ctx = min(7, len(pos))
+    nbrs = NearestNeighbors(n_neighbors=k_ctx).fit(pos)
+    _, nbr_idx = nbrs.kneighbors(pos)
+    img_features = np.asarray(
+        [sub_64[nbr_idx[i, 1:]].mean(axis=0) if k_ctx > 1 else sub_64[i] for i in range(len(pos))],
+        dtype=np.float32,
+    )
 
     return RawSlide(
         slide_id=slide_id,

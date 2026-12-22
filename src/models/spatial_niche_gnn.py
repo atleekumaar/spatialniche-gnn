@@ -158,8 +158,14 @@ class SpatialNicheModel(nn.Module):
         for _ in range(num_layers):
             if variant == "mlp":
                 self.layers.append(nn.Linear(in_proj_dim, hidden_dim))
-            elif variant == "gcn":
+            elif variant in ("gcn", "spagcn_style"):
                 self.layers.append(GCNLayer(in_proj_dim, hidden_dim))
+            elif variant == "stagate_style":
+                head_dim = max(4, hidden_dim)
+                self.layers.append(
+                    GATv2Layer(in_proj_dim, head_dim, heads=1, edge_dim=edge_dim, dropout=dropout)
+                )
+                in_proj_dim = head_dim
             else:
                 head_dim = max(4, hidden_dim // heads)
                 self.layers.append(
@@ -193,7 +199,7 @@ class SpatialNicheModel(nn.Module):
             residual = h
             if self.variant == "mlp":
                 h = layer(h)
-            elif self.variant == "gcn":
+            elif self.variant in ("gcn", "spagcn_style"):
                 h = layer(h, data.edge_index)
             else:
                 h, last_attn = layer(h, data.edge_index, data.edge_attr)

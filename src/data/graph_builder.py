@@ -169,9 +169,9 @@ class MultimodalFeatureProcessor:
         self, train_slide: RawSlide, test_slide: RawSlide, k: int = 6
     ) -> Tuple[SpatialGraphData, SpatialGraphData]:
         """Fit on train_slide, transform both, and build spatial graphs."""
-        # 1. Gene PCA (fit strictly on train_slide)
-        g_train_scaled = self.gene_scaler.fit_transform(train_slide.gene_expr)
-        g_test_scaled = self.gene_scaler.transform(test_slide.gene_expr)
+        # 1. Gene PCA (fit strictly on train_slide, clipped to [-4, 4] to avoid OOD KO shocks)
+        g_train_scaled = np.clip(self.gene_scaler.fit_transform(train_slide.gene_expr), -4.0, 4.0)
+        g_test_scaled = np.clip(self.gene_scaler.transform(test_slide.gene_expr), -4.0, 4.0)
 
         g_dim = min(self.gene_pca_dim, g_train_scaled.shape[0], g_train_scaled.shape[1])
         self.gene_pca = PCA(n_components=g_dim, random_state=self.seed)
@@ -197,7 +197,7 @@ class MultimodalFeatureProcessor:
     def transform_gene_only(self, raw_gene_expr: np.ndarray) -> torch.Tensor:
         """Transform perturbed gene expression using the frozen train-fitted scaler & PCA."""
         assert self.gene_pca is not None, "Processor must be fitted before transform_gene_only."
-        scaled = self.gene_scaler.transform(raw_gene_expr)
+        scaled = np.clip(self.gene_scaler.transform(raw_gene_expr), -4.0, 4.0)
         pca_feats = self.gene_pca.transform(scaled).astype(np.float32)
         return torch.tensor(pca_feats, dtype=torch.float32)
 
