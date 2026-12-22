@@ -75,6 +75,7 @@ Evaluated on `PatientB_Slide2` using the trained `spatial_niche_gnn` model:
 ---
 
 ## 5. Interactive Dashboards & Repository Architecture
+* **60 FPS Live Spatial Simulator (`spatial_simulator.html`):** Open [results/spatial_simulator.html](results/spatial_simulator.html) in any browser for an interactive HTML5 Canvas tissue simulator with animated GATv2 directional signaling pulses, MC-Dropout uncertainty heatmaps, live `0.0x–2.0x` causal gene knock-out/activation sliders (`POSTN`, `SPP1`, `COL1A1`, `TGFB1`, `CCL2`, `ACTB`), therapeutic blockade presets, dynamic immune-infiltration playback, and a click-to-inspect Spot Inspector.
 * **Zero-Dependency HTML Dashboard:** Open [results/interactive_report.html](results/interactive_report.html) in any browser for interactive tabs, KPI cards, ablation table, causal bars, and embedded figures.
 * **Streamlit Explorer:** Run `streamlit run app/streamlit_app.py` for interactive spatial niche, uncertainty, and causal perturbation exploration.
 * **Single-File Cloud Runner:** Upload [kaggle_kernel/spatialniche_gnn_kaggle.py](kaggle_kernel/spatialniche_gnn_kaggle.py) to Google Colab or Kaggle for 1-click execution.
@@ -94,9 +95,10 @@ spatialniche-gnn/
 │   └── train.py                            # 5-way ablation + thermal-safe --cool-sleep runner
 ├── app/streamlit_app.py                    # Interactive Streamlit / HF Spaces viewer
 ├── scripts/
+│   ├── build_interactive_simulator.py      # Builds 60 FPS interactive results/spatial_simulator.html
 │   ├── generate_interactive_report.py      # Builds self-contained results/interactive_report.html
 │   └── build_kaggle_kernel.py              # Packages repo into kaggle_kernel/spatialniche_gnn_kaggle.py
-├── results/                                # ablation_results.json, 3 PNG figures & interactive_report.html
+├── results/                                # spatial_simulator.html, ablation_results.json, PNGs & report
 └── tests/test_pipeline.py                  # 5 pytest unit tests
 ```
 
@@ -110,9 +112,12 @@ python -m pytest -v
 # 2. Run 5-way ablation on local CPU (or use --device cuda --cool-sleep 0.04 for thermal-safe GPU)
 python -m src.train --source synthetic --device cpu --ablation
 
-# 3. Regenerate self-contained interactive HTML dashboard
+# 3. Build 60 FPS interactive spatial simulator (results/spatial_simulator.html)
+python scripts/build_interactive_simulator.py
+
+# 4. Regenerate self-contained interactive HTML dashboard
 python scripts/generate_interactive_report.py
 
-# 4. Launch Streamlit explorer
+# 5. Launch Streamlit explorer
 streamlit run app/streamlit_app.py
 ```
