@@ -17,6 +17,7 @@ FILES_TO_EMBED = [
     "src/analysis/metrics.py",
     "src/analysis/interpretability.py",
     "src/train.py",
+    "scripts/run_real_visium_benchmark.py",
 ]
 
 
@@ -50,9 +51,9 @@ def main() -> None:
         "    if torch.cuda.is_available():",
         "        print('GPU:', torch.cuda.get_device_name(0))",
         "    materialize_repo()",
-        "    cmd = [sys.executable, '-m', 'src.train', '--config', 'configs/default.yaml', '--source', 'hf_stream', '--device', 'auto', '--ablation']",
+        "    cmd = [sys.executable, 'scripts/run_real_visium_benchmark.py']",
         "    subprocess.run(cmd, check=True)",
-        "    print('=== Done! Outputs saved in results/ ===')",
+        "    print('=== Done! Outputs saved in results/real_visium_luad_results.json ===')",
     ]
 
     out_file = Path("kaggle_kernel/spatialniche_gnn_kaggle.py")

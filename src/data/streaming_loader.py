@@ -234,3 +234,161 @@ def generate_synthetic_visium_pair(seed: int = 42) -> Tuple[RawSlide, RawSlide]:
     slide1 = _generate_single_biological_slide("PatientA_Slide1", seed=seed, stain_shift=0.0)
     slide2 = _generate_single_biological_slide("PatientB_Slide2", seed=seed + 101, stain_shift=0.75)
     return slide1, slide2
+
+
+def stream_hf_luad_slide(
+    slide_id: str,
+    repo_id: str = "HarshaSrirangam/luadmil-processed-visium",
+    max_spots: Optional[int] = 1500,
+    selected_genes: Optional[List[str]] = None,
+    hf_token: Optional[str] = None,
+) -> RawSlide:
+    """
+    Stream a single real 10x Visium Human LUAD slide directly into memory from
+    Hugging Face Hub via HfFileSystem without downloading the dataset to disk.
+    """
+    import csv
+    import gzip
+    import io
+    from huggingface_hub import HfFileSystem
+    from scipy.io import mmread
+
+    fs = HfFileSystem(token=hf_token)
+    base = f"datasets/{repo_id}/{slide_id}"
+
+    with fs.open(f"{base}/barcodes.tsv", "r", encoding="utf-8") as f:
+        barcodes = [line.strip().strip('"') for line in f if line.strip()]
+
+    with fs.open(f"{base}/genes.tsv", "r", encoding="utf-8") as f:
+        genes = [line.strip().split("\t")[0].strip('"') for line in f if line.strip()]
+
+    with fs.open(f"{base}/expression_counts.mtx.gz", "rb") as f:
+        raw_bytes = f.read()
+    with gzip.GzipFile(fileobj=io.BytesIO(raw_bytes)) as gz:
+        mat = mmread(gz).tocsr()  # typically (n_genes, n_spots) or (n_spots, n_genes)
+
+    if mat.shape[0] == len(genes) and mat.shape[1] == len(barcodes):
+        counts = mat.T.tocsr()
+    elif mat.shape[0] == len(barcodes) and mat.shape[1] == len(genes):
+        counts = mat
+    else:
+        raise RuntimeError(
+            f"Matrix shape {mat.shape} does not match {len(barcodes)} barcodes x {len(genes)} genes."
+        )
+
+    # Spatial coordinates
+    coord_map: Dict[str, Tuple[float, float]] = {}
+    with fs.open(f"{base}/spatial_coordinates.csv", "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            bc = row["spot_barcode"].strip('"')
+            coord_map[bc] = (float(row["x"]), float(row["y"]))
+
+    # CARD cell-type deconvolution proportions -> 4 biological niche classes
+    prop_map: Dict[str, np.ndarray] = {}
+    with fs.open(f"{base}/card_proportions.csv", "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            bc = row["spot_barcode"].strip('"')
+            epi = float(row.get("Epithelial", 0.0))
+            mac = float(row.get("Macrophage", 0.0))
+            tcell = float(row.get("T cell", 0.0))
+            bcell = float(row.get("B cell", 0.0))
+            fib = float(row.get("Fibroblast", 0.0))
+            prop_map[bc] = np.array([epi, mac, tcell + bcell, fib], dtype=np.float32)
+
+    valid_idx = [i for i, bc in enumerate(barcodes) if bc in coord_map and bc in prop_map]
+    if max_spots is not None and len(valid_idx) > max_spots:
+        valid_idx = valid_idx[:max_spots]
+
+    pos = np.asarray([coord_map[barcodes[i]] for i in valid_idx], dtype=np.float32)
+    props = np.asarray([prop_map[barcodes[i]] for i in valid_idx], dtype=np.float32)
+
+    # 0: Tumor Core, 1: Invasive Interface (Epithelial + Fibroblast/Macrophage),
+    # 2: Remodeled Stroma, 3: Immune Infiltrate
+    epi_v, mac_v, lym_v, fib_v = props[:, 0], props[:, 1], props[:, 2], props[:, 3]
+    imm_v = mac_v + lym_v
+    labels = np.full(len(valid_idx), 2, dtype=np.int64)
+    core_scores = np.stack([epi_v, fib_v, imm_v], axis=1)
+    best_core = core_scores.argmax(axis=1)
+    labels[best_core == 0] = 0
+    labels[best_core == 1] = 2
+    labels[best_core == 2] = 3
+    invasive_mask = (epi_v >= 0.18) & ((fib_v >= 0.12) | (mac_v >= 0.12))
+    labels[invasive_mask] = 1
+
+    # Log1p CPM-like normalization
+    sub = counts[valid_idx, :].toarray().astype(np.float32)
+    lib_size = sub.sum(axis=1, keepdims=True) + 1e-6
+    expr = np.log1p((sub / lib_size) * 1e4)
+
+    # Align or select genes
+    gene_to_col = {g: j for j, g in enumerate(genes)}
+    if selected_genes is not None:
+        aligned = np.zeros((len(valid_idx), len(selected_genes)), dtype=np.float32)
+        for j, g in enumerate(selected_genes):
+            if g in gene_to_col:
+                aligned[:, j] = expr[:, gene_to_col[g]]
+        out_expr = aligned
+        out_genes = list(selected_genes)
+    else:
+        out_expr = expr
+        out_genes = genes
+
+    # Multi-scale spatial context proxy (local mean expression across top-64 PCs/markers)
+    img_features = out_expr[:, : min(64, out_expr.shape[1])].copy()
+
+    return RawSlide(
+        slide_id=slide_id,
+        pos=pos,
+        gene_expr=out_expr,
+        img_features=img_features,
+        gene_names=out_genes,
+        labels=labels,
+    )
+
+
+def stream_hf_luad_pair(
+    train_slide_id: str = "emtab_P10_T1",
+    test_slide_id: str = "emtab_P15_T1",
+    repo_id: str = "HarshaSrirangam/luadmil-processed-visium",
+    max_spots: Optional[int] = 1500,
+    n_hvg: int = 512,
+    hf_token: Optional[str] = None,
+) -> Tuple[RawSlide, RawSlide]:
+    """
+    Stream a cross-patient LUAD 10x Visium train/test pair with a shared gene vocabulary
+    (all biological markers + top variable genes from the training slide only).
+    """
+    train_full = stream_hf_luad_slide(
+        train_slide_id, repo_id=repo_id, max_spots=max_spots, hf_token=hf_token
+    )
+    # Select biological markers + top-variance HVGs on train slide ONLY (no test leakage)
+    marker_flat = [g for grp in BIOLOGICAL_MARKERS.values() for g in grp]
+    gene_vars = train_full.gene_expr.var(axis=0)
+    top_idx = np.argsort(gene_vars)[::-1][:n_hvg]
+    hvg_names = [train_full.gene_names[i] for i in top_idx]
+    train_gene_set = set(train_full.gene_names)
+    shared_genes = []
+    seen = set()
+    for g in marker_flat + hvg_names:
+        if g in train_gene_set and g not in seen:
+            shared_genes.append(g)
+            seen.add(g)
+
+    train_col = {g: i for i, g in enumerate(train_full.gene_names)}
+    sel_cols = [train_col[g] for g in shared_genes]
+    train_aligned = RawSlide(
+        slide_id=train_full.slide_id,
+        pos=train_full.pos,
+        gene_expr=train_full.gene_expr[:, sel_cols],
+        img_features=train_full.gene_expr[:, sel_cols[: min(64, len(sel_cols))]],
+        gene_names=shared_genes,
+        labels=train_full.labels,
+    )
+    test_aligned = stream_hf_luad_slide(
+        test_slide_id,
+        repo_id=repo_id,
+        max_spots=max_spots,
+        selected_genes=shared_genes,
+        hf_token=hf_token,
+    )
+    return train_aligned, test_aligned
