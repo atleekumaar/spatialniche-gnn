@@ -144,7 +144,12 @@ class SpatialNicheModel(nn.Module):
             half = hidden_dim // 2
             self.gene_enc = nn.Sequential(nn.Linear(gene_dim, half), nn.LayerNorm(half), nn.GELU())
             self.img_enc = nn.Sequential(nn.Linear(img_dim, half), nn.LayerNorm(half), nn.GELU())
-            self.gate = nn.Sequential(nn.Linear(hidden_dim, hidden_dim), nn.Sigmoid())
+            # Bidirectional Cross-Modal Attention Gate (Gene <-> H&E Morphology)
+            self.cross_gv = nn.Sequential(nn.Linear(hidden_dim, half), nn.Sigmoid())
+            self.cross_vg = nn.Sequential(nn.Linear(hidden_dim, half), nn.Sigmoid())
+            self.interact = nn.Sequential(nn.Linear(half, half), nn.LayerNorm(half), nn.GELU())
+            self.gate = nn.Sequential(nn.Linear(hidden_dim + half, hidden_dim), nn.Sigmoid())
+            self.fusion_proj = nn.Sequential(nn.Linear(hidden_dim + half, hidden_dim), nn.LayerNorm(hidden_dim), nn.GELU())
             in_proj_dim = hidden_dim
         elif variant == "gatv2_img":
             self.img_enc = nn.Sequential(nn.Linear(img_dim, hidden_dim), nn.LayerNorm(hidden_dim), nn.GELU())
@@ -183,8 +188,12 @@ class SpatialNicheModel(nn.Module):
             # Gentle modality dropout prevents collapsing onto a single modality
             if self.training and torch.rand(1, device=g.device).item() < 0.15:
                 v = torch.zeros_like(v)
-            fused = torch.cat([g, v], dim=-1)
-            return fused + fused * self.gate(fused)
+            gv_cat = torch.cat([g, v], dim=-1)
+            g_cross = g + self.cross_gv(gv_cat) * v
+            v_cross = v + self.cross_vg(gv_cat) * g
+            inter = self.interact(g_cross * v_cross)
+            fused_in = torch.cat([g_cross, v_cross, inter], dim=-1)
+            return self.fusion_proj(fused_in) * (1.0 + self.gate(fused_in))[:, : g.shape[-1] * 2]
         if self.variant == "gatv2_img":
             return self.img_enc(data.x_img)
         return self.gene_enc(data.x_gene)

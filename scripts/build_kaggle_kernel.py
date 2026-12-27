@@ -10,6 +10,7 @@ FILES_TO_EMBED = [
     "src/utils.py",
     "src/data/__init__.py",
     "src/data/streaming_loader.py",
+    "src/data/kaggle_stimage_loader.py",
     "src/data/graph_builder.py",
     "src/models/__init__.py",
     "src/models/spatial_niche_gnn.py",
@@ -18,6 +19,7 @@ FILES_TO_EMBED = [
     "src/analysis/interpretability.py",
     "src/train.py",
     "scripts/run_real_visium_benchmark.py",
+    "scripts/run_multicohort_kaggle.py",
 ]
 
 
@@ -51,9 +53,9 @@ def main() -> None:
         "    if torch.cuda.is_available():",
         "        print('GPU:', torch.cuda.get_device_name(0))",
         "    materialize_repo()",
-        "    cmd = [sys.executable, 'scripts/run_real_visium_benchmark.py']",
+        "    cmd = [sys.executable, 'scripts/run_multicohort_kaggle.py']",
         "    subprocess.run(cmd, check=True)",
-        "    print('=== Done! Outputs saved in results/real_visium_luad_results.json ===')",
+        "    print('=== Done! Outputs saved in results/multicohort_kaggle_results.json ===')",
     ]
 
     out_file = Path("kaggle_kernel/spatialniche_gnn_kaggle.py")
