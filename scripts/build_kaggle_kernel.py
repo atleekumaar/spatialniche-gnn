@@ -14,6 +14,8 @@ FILES_TO_EMBED = [
     "src/data/graph_builder.py",
     "src/models/__init__.py",
     "src/models/spatial_niche_gnn.py",
+    "src/models/causal_regularizer.py",
+    "src/models/sota_baselines.py",
     "src/analysis/__init__.py",
     "src/analysis/metrics.py",
     "src/analysis/interpretability.py",

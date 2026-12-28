@@ -124,3 +124,35 @@ def test_immune_evasion_combinatorial_and_active_learning():
     al = rank_active_learning_spots(entropy.numpy(), g2.y.numpy(), top_k=20)
     assert al["top_k"] == 20
     assert al["acquisition_enrichment_fold"] >= 0.0
+
+
+def test_causal_invariance_regularizer_and_sota_baselines():
+    from src.models.causal_regularizer import CausalInvarianceRegularizer
+    from src.models.sota_baselines import build_sota_baseline
+
+    s1, s2 = generate_synthetic_visium_pair(seed=19)
+    proc = MultimodalFeatureProcessor(gene_pca_dim=16, vision_pca_dim=16)
+    g1, g2 = proc.fit_transform_pair(s1, s2, k=6)
+
+    model = SpatialNicheModel(
+        variant="spatial_niche_gnn",
+        gene_dim=16,
+        img_dim=16,
+        hidden_dim=32,
+        num_layers=2,
+        heads=4,
+    )
+    reg = CausalInvarianceRegularizer()
+    logits, attn = model(g1)
+    loss = reg(model, g1, logits, attn)
+    assert loss.ndim == 0 and torch.isfinite(loss)
+
+    for sota_name in ("stagate", "graphst", "spagcn"):
+        sota = build_sota_baseline(sota_name, gene_dim=16, img_dim=16, hidden_dim=32, num_classes=4)
+        s_logits, _ = sota(g2)
+        aux = sota.compute_aux_loss(g1)
+        assert s_logits.shape == (g2.num_nodes, 4)
+        assert aux.ndim == 0 and torch.isfinite(aux)
+        probs, ent, _ = sota.predict_with_uncertainty(g2, mc_samples=2)
+        assert probs.shape == (g2.num_nodes, 4)
+        assert ent.shape == (g2.num_nodes,)

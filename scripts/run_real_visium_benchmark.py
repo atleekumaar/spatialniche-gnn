@@ -12,6 +12,7 @@ from typing import Dict, List, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
+from scipy.stats import ttest_rel
 
 from src.analysis.interpretability import (
     compute_lr_enrichment,
@@ -27,9 +28,10 @@ PATIENT_PAIRS: List[Tuple[str, str]] = [
     ("emtab_P10_T1", "emtab_P15_T1"),
     ("emtab_P16_T1", "emtab_P24_T1"),
     ("emtab_P25_T1", "emtab_P10_T2"),
+    ("gse_P10_LUAD", "gse_P11_LUAD"),
 ]
-SEEDS = [42, 123, 777, 2024, 2025]
-VARIANTS = ["mlp", "gcn", "spagcn_style", "stagate_style", "graphst_style", "gatv2_gene", "spatial_niche_gnn"]
+SEEDS = [42, 123, 777]
+VARIANTS = ["mlp", "gcn", "gatv2_gene", "stagate", "graphst", "spagcn", "spatial_niche_gnn"]
 
 
 def main() -> None:
@@ -70,7 +72,7 @@ def main() -> None:
             test_data = test_data.to(device)
 
             for var in VARIANTS:
-                res = train_single_variant(var, train_data, test_data, cfg, device)
+                res = train_single_variant(var, train_data, test_data, cfg, device, processor=processor)
                 m = res["metrics"]
                 per_run_records.append(
                     {
@@ -140,11 +142,27 @@ def main() -> None:
     ]
     screening_summary.sort(key=lambda r: abs(r["ko_delta_mean"]), reverse=True)
 
+    # Paired significance tests: SpatialNiche-GNN vs SOTA baselines on Macro-F1 and Invasive-F1
+    ours_rows = [r for r in per_run_records if r["variant"] == "spatial_niche_gnn"]
+    sig_tests: Dict[str, Dict[str, float]] = {}
+    for base in ("gatv2_gene", "stagate", "graphst", "spagcn"):
+        base_rows = [r for r in per_run_records if r["variant"] == base]
+        if len(base_rows) == len(ours_rows) and len(ours_rows) > 1:
+            t_f1, p_f1 = ttest_rel([r["macro_f1"] for r in ours_rows], [r["macro_f1"] for r in base_rows])
+            t_inv, p_inv = ttest_rel([r["invasive_f1"] for r in ours_rows], [r["invasive_f1"] for r in base_rows])
+            sig_tests[base] = {
+                "macro_f1_t": round(float(t_f1), 4),
+                "macro_f1_p": round(float(p_f1), 6),
+                "invasive_f1_t": round(float(t_inv), 4),
+                "invasive_f1_p": round(float(p_inv), 6),
+            }
+
     out = {
-        "dataset": "HarshaSrirangam/luadmil-processed-visium (HF Streamed, 3 cross-patient pairs x 3 seeds)",
+        "dataset": "HarshaSrirangam/luadmil-processed-visium (HF Streamed, 4 cross-patient cohorts x 3 seeds)",
         "pairs": [f"{a}->{b}" for a, b in PATIENT_PAIRS],
         "seeds": SEEDS,
         "summary": summary,
+        "significance_vs_sota": sig_tests,
         "knockout_summary": ko_summary,
         "lr_enrichment_summary": lr_summary,
         "causal_screening_summary": screening_summary,

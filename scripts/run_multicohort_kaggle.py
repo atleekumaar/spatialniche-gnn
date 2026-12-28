@@ -15,6 +15,7 @@ from typing import Dict, List, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
+from scipy.stats import ttest_rel
 
 from src.analysis.interpretability import (
     compute_lr_enrichment,
@@ -38,13 +39,30 @@ LUAD_PAIRS: List[Tuple[str, str]] = [
 SEEDS = [42, 123, 777, 2024, 2025]
 
 BREAST_VARIANTS = [
-    "mlp", "gcn", "spagcn_style", "stagate_style", "graphst_style",
+    "mlp", "gcn", "spagcn", "stagate", "graphst",
     "gatv2_gene", "gatv2_img", "spatial_niche_gnn",
 ]
 LUAD_VARIANTS = [
-    "mlp", "gcn", "spagcn_style", "stagate_style", "graphst_style",
+    "mlp", "gcn", "spagcn", "stagate", "graphst",
     "gatv2_gene", "spatial_niche_gnn",
 ]
+
+
+def _sig_vs_sota(records: List[Dict], baselines: Tuple[str, ...]) -> Dict[str, Dict[str, float]]:
+    ours = [r for r in records if r["variant"] == "spatial_niche_gnn"]
+    sig: Dict[str, Dict[str, float]] = {}
+    for base in baselines:
+        b_rows = [r for r in records if r["variant"] == base]
+        if len(b_rows) == len(ours) and len(ours) > 1:
+            t_f1, p_f1 = ttest_rel([r["macro_f1"] for r in ours], [r["macro_f1"] for r in b_rows])
+            t_inv, p_inv = ttest_rel([r["invasive_f1"] for r in ours], [r["invasive_f1"] for r in b_rows])
+            sig[base] = {
+                "macro_f1_t": round(float(t_f1), 4),
+                "macro_f1_p": round(float(p_f1), 6),
+                "invasive_f1_t": round(float(t_inv), 4),
+                "invasive_f1_p": round(float(p_inv), 6),
+            }
+    return sig
 
 
 def _aggregate(records: List[Dict], variants: List[str]) -> List[Dict]:
@@ -90,7 +108,7 @@ def main() -> None:
                 tr_data, te_data = proc.fit_transform_pair(tr_raw, te_raw, k=cfg["graph"]["k_neighbors"])
                 tr_data, te_data = tr_data.to(device), te_data.to(device)
                 for var in BREAST_VARIANTS:
-                    res = train_single_variant(var, tr_data, te_data, cfg, device)
+                    res = train_single_variant(var, tr_data, te_data, cfg, device, processor=proc)
                     b_records.append({"pair": f"{tr_id}->{te_id}", "seed": seed, "variant": var, **res["metrics"]})
                     if var == "spatial_niche_gnn":
                         b_ko.append(run_insilico_knockout(res["model"], proc, te_data, cfg["analysis"]["knockout_genes"], cfg["analysis"]["control_genes"], device))
@@ -103,6 +121,7 @@ def main() -> None:
         out["cohorts"]["breast_cancer_he"] = {
             "pairs": [f"{a}->{b}" for a, b in BREAST_PAIRS],
             "summary": b_sum,
+            "significance_vs_sota": _sig_vs_sota(b_records, ("gatv2_gene", "gatv2_img", "stagate", "graphst", "spagcn")),
             "knockout_target_delta_mean": round(float(np.mean([x["target_delta"] for x in b_ko])), 4),
             "knockout_control_delta_mean": round(float(np.mean([x["control_delta"] for x in b_ko])), 4),
             "lr_enrichment_ratio_mean": round(float(np.mean([x["lr_enrichment_ratio"] for x in b_lr])), 4),
@@ -129,7 +148,7 @@ def main() -> None:
             tr_data, te_data = proc.fit_transform_pair(tr_raw, te_raw, k=cfg["graph"]["k_neighbors"])
             tr_data, te_data = tr_data.to(device), te_data.to(device)
             for var in LUAD_VARIANTS:
-                res = train_single_variant(var, tr_data, te_data, cfg, device)
+                res = train_single_variant(var, tr_data, te_data, cfg, device, processor=proc)
                 l_records.append({"pair": f"{tr_id}->{te_id}", "seed": seed, "variant": var, **res["metrics"]})
                 if var == "spatial_niche_gnn":
                     l_ko.append(run_insilico_knockout(res["model"], proc, te_data, cfg["analysis"]["knockout_genes"], cfg["analysis"]["control_genes"], device))
@@ -144,6 +163,7 @@ def main() -> None:
     out["cohorts"]["luad_cross_cohort"] = {
         "pairs": [f"{a}->{b}" for a, b in LUAD_PAIRS],
         "summary": l_sum,
+        "significance_vs_sota": _sig_vs_sota(l_records, ("gatv2_gene", "stagate", "graphst", "spagcn")),
         "knockout_target_delta_mean": round(float(np.mean([x["target_delta"] for x in l_ko])), 4),
         "knockout_control_delta_mean": round(float(np.mean([x["control_delta"] for x in l_ko])), 4),
         "lr_enrichment_ratio_mean": round(float(np.mean([x["lr_enrichment_ratio"] for x in l_lr])), 4),

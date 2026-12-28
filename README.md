@@ -36,6 +36,23 @@ Evaluated zero-shot on unseen `PatientB_Slide2` (600 spots, 3,600 directed `k=6`
 
 ---
 
+## 1b. Real-World 10x Visium LUAD Multi-Cohort SOTA Benchmark (Kaggle GPU)
+Evaluated zero-shot across **4 real Human Lung Adenocarcinoma (LUAD) patient cohorts × 3 seeds (12 runs/model)** streamed directly from Hugging Face Hub (`HarshaSrirangam/luadmil-processed-visium`):
+
+| Model | Macro-F1 (Mean ± Std) | Invasive-F1 (Mean ± Std) | ECE | Paired `p`-value vs Ours (Invasive-F1) |
+| --- | :---: | :---: | :---: | :---: |
+| **`spatial_niche_gnn` (Ours + Causal Invariance)** | **`0.3469 ± 0.1189`** | **`0.3858 ± 0.1991`** | `0.4237` | — |
+| `gatv2_gene` | `0.3145 ± 0.1537` | `0.2641 ± 0.2881` | `0.4314` | `p = 0.0094` |
+| `mlp` | `0.3125 ± 0.1370` | `0.3413 ± 0.2615` | `0.5237` | — |
+| `gcn` | `0.2982 ± 0.1185` | `0.2713 ± 0.2213` | `0.4531` | — |
+| `stagate` (*Nat. Commun.* 2022) | `0.2951 ± 0.1193` | `0.2418 ± 0.2957` | `0.3446` | `p = 0.0298` |
+| `spagcn` (*Nat. Methods* 2021) | `0.2771 ± 0.1345` | `0.2179 ± 0.1717` | `0.5222` | `p = 0.0017` |
+| `graphst` (*Nat. Commun.* 2023) | `0.2764 ± 0.1055` | `0.2331 ± 0.2249` | `0.3520` | `p = 0.0109` |
+
+* **Causal Specificity (`do`-perturbation):** Target KO (`POSTN/SPP1/COL1A1`) shifts invasive probability by **`-0.0161 ± 0.0253`**, while Housekeeping Control KO (`ACTB/GAPDH`) shifts by **`+0.0035 ± 0.0205`** (`L-R Enrichment Ratio = 1.1861`).
+
+---
+
 ## 2. Visual Diagnostics
 | 1. Spatial Prediction & MC-Dropout Uncertainty | 2. Directional Tumor-to-Niche Attention (Top 6% Edges) | 3. In-Silico Virtual Knock-out vs Control |
 | :---: | :---: | :---: |

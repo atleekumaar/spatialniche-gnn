@@ -26,11 +26,34 @@ from src.analysis.metrics import (
 )
 from src.data.graph_builder import MultimodalFeatureProcessor, SpatialGraphData
 from src.data.streaming_loader import generate_synthetic_visium_pair, stream_hf_visium_slides
+from src.models.causal_regularizer import CausalInvarianceRegularizer
+from src.models.sota_baselines import build_sota_baseline
 from src.models.spatial_niche_gnn import SpatialNicheModel
 from src.utils import load_config, resolve_device, set_seed
 
 
 ABLATION_VARIANTS = ["mlp", "gcn", "gatv2_gene", "gatv2_img", "spatial_niche_gnn"]
+SOTA_VARIANTS = {"stagate", "graphst", "spagcn"}
+
+
+def _compute_train_lr_prior(data: SpatialGraphData, device: torch.device) -> torch.Tensor | None:
+    """Compute normalized L-R signaling prior on training edges only (zero test leakage)."""
+    name_to_idx = {g: i for i, g in enumerate(data.gene_names)}
+    lr_pairs = [
+        ("POSTN", "ITGAV"), ("POSTN", "ITGB1"),
+        ("SPP1", "CD44"), ("SPP1", "ITGAV"),
+        ("COL1A1", "ITGB1"), ("COL1A1", "SDC1"),
+        ("TGFB1", "TGFBR1"), ("TGFB1", "TGFBR2"),
+        ("CCL2", "CCR2"), ("VEGFA", "KDR"),
+    ]
+    matched = [(name_to_idx[l], name_to_idx[r]) for l, r in lr_pairs if l in name_to_idx and r in name_to_idx]
+    if not matched:
+        return None
+    edge_idx = data.edge_index.cpu().numpy()
+    src, dst = edge_idx[0], edge_idx[1]
+    scores = np.mean([data.raw_gene_expr[src, l] * data.raw_gene_expr[dst, r] for l, r in matched], axis=0)
+    scores = scores / (scores.max() + 1e-6)
+    return torch.tensor(scores, dtype=torch.float32, device=device)
 
 
 def _compute_class_weights(y: torch.Tensor, num_classes: int = 4) -> torch.Tensor:
@@ -46,22 +69,44 @@ def train_single_variant(
     cfg: Dict,
     device: torch.device,
     cool_sleep: float = 0.0,
+    processor: MultimodalFeatureProcessor | None = None,
 ) -> Dict:
     """Train one model variant on Slide 1 and evaluate zero-shot on unseen Slide 2."""
     m_cfg = cfg["model"]
     t_cfg = cfg["training"]
 
-    model = SpatialNicheModel(
-        variant=variant,
-        gene_dim=train_data.x_gene.shape[1],
-        img_dim=train_data.x_img.shape[1],
-        hidden_dim=m_cfg["hidden_dim"],
-        num_layers=m_cfg["num_layers"],
-        heads=m_cfg["heads"],
-        edge_dim=cfg["graph"]["edge_dim"],
-        num_classes=m_cfg["num_classes"],
-        dropout=m_cfg["dropout"],
-    ).to(device)
+    if variant in SOTA_VARIANTS:
+        model = build_sota_baseline(
+            name=variant,
+            gene_dim=train_data.x_gene.shape[1],
+            img_dim=train_data.x_img.shape[1],
+            hidden_dim=m_cfg["hidden_dim"],
+            edge_dim=cfg["graph"]["edge_dim"],
+            num_classes=m_cfg["num_classes"],
+            dropout=m_cfg["dropout"],
+        ).to(device)
+    else:
+        model = SpatialNicheModel(
+            variant=variant,
+            gene_dim=train_data.x_gene.shape[1],
+            img_dim=train_data.x_img.shape[1],
+            hidden_dim=m_cfg["hidden_dim"],
+            num_layers=m_cfg["num_layers"],
+            heads=m_cfg["heads"],
+            edge_dim=cfg["graph"]["edge_dim"],
+            num_classes=m_cfg["num_classes"],
+            dropout=m_cfg["dropout"],
+        ).to(device)
+
+    causal_reg = CausalInvarianceRegularizer() if variant == "spatial_niche_gnn" else None
+    x_gene_hk_ko = None
+    if causal_reg is not None and processor is not None:
+        name_to_idx = {g: i for i, g in enumerate(train_data.gene_names)}
+        hk_idx = [name_to_idx[g] for g in cfg["analysis"]["control_genes"] if g in name_to_idx]
+        if hk_idx:
+            hk_raw = train_data.raw_gene_expr.copy()
+            hk_raw[:, hk_idx] = 0.0
+            x_gene_hk_ko = processor.transform_gene_only(hk_raw).to(device)
 
     class_weights = (
         _compute_class_weights(train_data.y, m_cfg["num_classes"]).to(device)
@@ -73,11 +118,21 @@ def train_single_variant(
         model.parameters(), lr=t_cfg["lr"], weight_decay=t_cfg["weight_decay"]
     )
 
+    lr_prior = _compute_train_lr_prior(train_data, device) if variant == "spatial_niche_gnn" else None
+
     model.train()
     for _ in range(t_cfg["epochs"]):
         optimizer.zero_grad()
-        logits, _ = model(train_data)
+        logits, attn_tr = model(train_data)
         loss = criterion(logits, train_data.y)
+        if variant in SOTA_VARIANTS:
+            loss = loss + model.compute_aux_loss(train_data)
+        else:
+            if lr_prior is not None and attn_tr is not None:
+                target_attn = lr_prior * attn_tr.detach().max().clamp(min=1e-4)
+                loss = loss + 8.0 * torch.nn.functional.mse_loss(attn_tr, target_attn)
+            if causal_reg is not None:
+                loss = loss + causal_reg(model, train_data, logits, attn_tr, x_gene_hk_ko=x_gene_hk_ko)
         loss.backward()
         optimizer.step()
         if cool_sleep > 0.0:
